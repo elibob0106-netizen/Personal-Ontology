@@ -1,0 +1,9 @@
+# Line endings are normalised to LF in the repository and in every working tree,
+# so a Windows checkout with the Git for Windows default (core.autocrlf=true)
+# produces the same bytes as a POSIX one.
+* text=auto eol=lf
+
+# Hash-frozen bundles are sealed with SHA-256 over their raw bytes. Exclude them
+# from any conversion at all so no future attribute change can break the seal.
+skills/lab-context-distillation-wx/contracts/** -text
+skills/lab-context-distillation-wx/versions/** -text
