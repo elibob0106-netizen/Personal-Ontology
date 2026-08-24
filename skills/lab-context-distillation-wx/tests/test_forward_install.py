@@ -27,7 +27,7 @@ def build_account(root: Path, platform: str) -> Path:
     for role, filename in specs:
         path = account / "db_storage" / role / filename
         path.parent.mkdir(parents=True)
-        script = (FIXTURES / platform / f"{role}.sql").read_text().format(
+        script = (FIXTURES / platform / f"{role}.sql").read_text(encoding="utf-8").format(
             DIRECT_TABLE=message_table("wxid_friend_fixture"), GROUP_TABLE=message_table("room_fixture@chatroom")
         )
         connection = sqlite3.connect(path)
@@ -43,7 +43,7 @@ def build_account(root: Path, platform: str) -> Path:
 
 class ForwardInstallTests(unittest.TestCase):
     def run_cli(self, cwd, *arguments):
-        result = subprocess.run([sys.executable, str(CLI), *map(str, arguments)], cwd=cwd, text=True, capture_output=True)
+        result = subprocess.run([sys.executable, str(CLI), *map(str, arguments)], cwd=cwd, text=True, encoding="utf-8", capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
@@ -59,7 +59,7 @@ class ForwardInstallTests(unittest.TestCase):
                 account_ref = discovery["account_refs"][0]
                 self.run_cli(outside, "wechat4-snapshot", case, account_ref, "snapshot-one")
                 identity = outside / f"self-{platform}.txt"
-                identity.write_text(SELF)
+                identity.write_text(SELF, encoding="utf-8")
                 os.chmod(identity, 0o600)
                 mapped = self.run_cli(
                     outside, "wechat4-map", case, case / "local" / "wechat4-snapshots" / "snapshot-one",
@@ -68,8 +68,8 @@ class ForwardInstallTests(unittest.TestCase):
                 self.assertNotIn(SELF, json.dumps(mapped))
                 self.run_cli(outside, "release", case, "g0001")
                 checkpoint = self.run_cli(outside, "wechat4-checkpoint", case, mapped["mapping_id"], "g0001")
-                self.assertEqual(checkpoint["release_seal"], json.loads((case / "releases" / "g0001" / "manifest.json").read_text())["seal"])
-                release_text = (case / "releases" / "g0001" / "records.jsonl").read_text()
+                self.assertEqual(checkpoint["release_seal"], json.loads((case / "releases" / "g0001" / "manifest.json").read_text(encoding="utf-8"))["seal"])
+                release_text = (case / "releases" / "g0001" / "records.jsonl").read_text(encoding="utf-8")
                 self.assertNotIn("wxid_friend_fixture", release_text)
                 self.assertNotIn("Friend Fixture", release_text)
             for stage in ("map", "merge", "final", "qa"):
@@ -82,7 +82,7 @@ class ForwardInstallTests(unittest.TestCase):
             records.write_text(json.dumps([
                 {"episode_id": "evidence-1", "authored_text": "去年完成合成行程", "observed_message_time": {"value": "2026-01", "precision": "month"}},
                 {"episode_id": "evidence-2", "authored_text": "正在准备日本签证材料", "observed_message_time": {"value": "2026-02-01", "precision": "day"}},
-            ], ensure_ascii=False))
+            ], ensure_ascii=False), encoding="utf-8")
             planned = self.run_cli(outside, "domain-plan", outside, "travel-v2", "travel", records)
             self.assertEqual(planned["route_count"], 2)
             result = outside / "domain-result.json"
@@ -109,24 +109,24 @@ class ForwardInstallTests(unittest.TestCase):
                         "evidence_ids": ["evidence-2"], "place_ids": [],
                     }],
                 },
-            ], ensure_ascii=False))
+            ], ensure_ascii=False), encoding="utf-8")
             ledger = outside / "travel-ledger.json"
             validated = self.run_cli(outside, "domain-validate", outside / "domain-packets" / "travel-v2.json", result, ledger)
             self.assertEqual(validated["coverage"]["travel"]["status"], "complete")
             mentions, candidates, places = outside / "mentions.json", outside / "candidates.json", outside / "places.json"
-            mentions.write_text("[]")
-            candidates.write_text("[]")
+            mentions.write_text("[]", encoding="utf-8")
+            candidates.write_text("[]", encoding="utf-8")
             self.run_cli(outside, "places-normalize", mentions, candidates, places)
             evidence = outside / "evidence.json"
-            evidence.write_text(json.dumps([{"evidence_id": "evidence-1", "active": True}, {"evidence_id": "evidence-2", "active": True}]))
+            evidence.write_text(json.dumps([{"evidence_id": "evidence-1", "active": True}, {"evidence_id": "evidence-2", "active": True}]), encoding="utf-8")
             assets = outside / "assets.json"
-            assets.write_text((ROOT / "tests" / "fixtures" / "life_context" / "assets.json").read_text())
+            assets.write_text((ROOT / "tests" / "fixtures" / "life_context" / "assets.json").read_text(encoding="utf-8"), encoding="utf-8")
             cards = outside / "cards.json"
-            cards.write_text("[]")
+            cards.write_text("[]", encoding="utf-8")
             package = self.run_cli(outside, "package-build", ledger, places, evidence, assets, cards, outside / "packages", "synthetic-v2")
             self.assertEqual(package["status"], "sealed")
             filters = outside / "filters.json"
-            filters.write_text(json.dumps({"domain": "travel", "disposition": "visa"}))
+            filters.write_text(json.dumps({"domain": "travel", "disposition": "visa"}), encoding="utf-8")
             query = self.run_cli(
                 outside, "runtime-query", outside / "packages" / "synthetic-v2" / "package.json",
                 "日本签证", "--mode", "biography", "--filters", filters,

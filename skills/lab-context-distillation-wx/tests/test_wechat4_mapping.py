@@ -22,7 +22,7 @@ def msg_table(talker: str) -> str:
 
 def execute_fixture(path: Path, sql_path: Path, **values) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    script = sql_path.read_text().format(**values)
+    script = sql_path.read_text(encoding="utf-8").format(**values)
     connection = sqlite3.connect(path)
     connection.executescript(script)
     connection.commit()

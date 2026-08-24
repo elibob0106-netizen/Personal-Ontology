@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import re
@@ -37,6 +38,10 @@ def create_plain_database(path: Path, value: str = "synthetic") -> sqlite3.Conne
     connection.execute("INSERT INTO sample(value) VALUES (?)", (value,))
     connection.commit()
     return connection
+
+
+# POSIX mode bits are advisory on Windows, so wechat4/crypto.py only gates on them off nt.
+POSIX_PERMISSIONS = os.name != "nt"
 
 
 class WeChat4DiscoveryTests(unittest.TestCase):
@@ -88,8 +93,9 @@ class WeChat4DiscoveryTests(unittest.TestCase):
             account_ref = summary["account_refs"][0]
             registered = load_registered_account(case, account_ref)
             self.assertEqual(Path(registered["account_path"]), account.resolve())
-            mode = (case / "local" / "wechat4-source-registry.json").stat().st_mode & 0o777
-            self.assertEqual(mode, 0o600)
+            if POSIX_PERMISSIONS:
+                mode = (case / "local" / "wechat4-source-registry.json").stat().st_mode & 0o777
+                self.assertEqual(mode, 0o600)
 
 
 class WeChat4SnapshotTests(unittest.TestCase):
@@ -122,7 +128,8 @@ class WeChat4SnapshotTests(unittest.TestCase):
             destination = root / "snapshot"
             receipt = snapshot_account(account, destination)
             snapshot_db = destination / receipt["databases"][0]["relative_path"]
-            values = [row[0] for row in sqlite3.connect(snapshot_db).execute("SELECT value FROM sample ORDER BY id")]
+            with contextlib.closing(sqlite3.connect(snapshot_db)) as snapshot_connection:
+                values = [row[0] for row in snapshot_connection.execute("SELECT value FROM sample ORDER BY id")]
             self.assertEqual(values, ["first", "wal-row"])
             self.assertEqual(receipt["databases"][0]["snapshot_mode"], "sqlite_backup")
             connection.close()
@@ -204,13 +211,14 @@ class WeChat4CryptoTests(unittest.TestCase):
             root = Path(temp)
             auth = AuthorizationStore(root)
             key_path = root / "key.txt"
-            key_path.write_text("ab" * 32)
+            key_path.write_text("ab" * 32, encoding="utf-8")
             os.chmod(key_path, 0o644)
             with self.assertRaises(CryptoError):
                 read_key_file(key_path, auth)
             auth.grant("local_key_access")
-            with self.assertRaises(CryptoError):
-                read_key_file(key_path, auth)
+            if POSIX_PERMISSIONS:
+                with self.assertRaises(CryptoError):
+                    read_key_file(key_path, auth)
             os.chmod(key_path, 0o600)
             key, receipt = read_key_file(key_path, auth)
             self.assertEqual(key, "ab" * 32)

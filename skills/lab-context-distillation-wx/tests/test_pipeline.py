@@ -43,7 +43,7 @@ class PipelineTests(unittest.TestCase):
         release = self.case.freeze_release("g0001")
         units = self.case.plan_stage("map", release / "records.jsonl", max_bytes=1600)
         self.assertGreaterEqual(len(units), 1)
-        packet_text = "\n".join(unit["packet_path"].read_text() for unit in units)
+        packet_text = "\n".join(unit["packet_path"].read_text(encoding="utf-8") for unit in units)
         self.assertNotIn("demo@example.test", packet_text)
         self.assertIn("[REDACTED_EMAIL]", packet_text)
         self.assertNotIn("self-a", packet_text)
@@ -57,7 +57,7 @@ class PipelineTests(unittest.TestCase):
         units = self.case.plan_stage("map", release / "records.jsonl", max_bytes=5000)
         unit = units[0]
         self.assertTrue(self.case.claim(unit["unit_id"], "current-agent"))
-        packet = json.loads(unit["packet_path"].read_text())
+        packet = json.loads(unit["packet_path"].read_text(encoding="utf-8"))
         result = [{"statement": "The speaker compares options.", "evidence_ids": evidence_ids(packet),
                    "source_strength": "observed", "quality": QUALITY}]
         receipt = self.case.submit_result(unit["unit_id"], result)
@@ -74,7 +74,7 @@ class PipelineTests(unittest.TestCase):
         release = self.case.freeze_release("g0001")
         unit = self.case.plan_stage("map", release / "records.jsonl", max_bytes=5000)[0]
         self.case.claim(unit["unit_id"], "current-agent")
-        packet = json.loads(unit["packet_path"].read_text())
+        packet = json.loads(unit["packet_path"].read_text(encoding="utf-8"))
         result = [{"statement": "Separated stages", "evidence_ids": evidence_ids(packet),
                    "source_strength": "observed", "quality": QUALITY}]
         self.case.record_result(unit["unit_id"], result)
@@ -97,9 +97,9 @@ class PipelineTests(unittest.TestCase):
     def test_tampered_knowledge_base_proposal_cannot_be_approved(self):
         proposal = self.case.create_kb_proposal([{"title": "Synthetic", "body": "Original"}])
         path = self.root / "kb-proposals" / f"{proposal['proposal_id']}.json"
-        body = json.loads(path.read_text())
+        body = json.loads(path.read_text(encoding="utf-8"))
         body["entries"][0]["body"] = "Tampered"
-        path.write_text(json.dumps(body))
+        path.write_text(json.dumps(body), encoding="utf-8")
         self.case.authorizations.grant("kb_write")
         with self.assertRaises(PipelineError):
             self.case.approve_kb_proposal(proposal["proposal_id"])
@@ -128,7 +128,7 @@ class PipelineTests(unittest.TestCase):
         with self.assertRaises(PipelineError):
             self.case.submit_result(unit["unit_id"], [{"statement": "Unsupported", "evidence_ids": ["missing"], "source_strength": "observed"}])
         self.assertEqual(self.case.ledger.state(unit["unit_id"])["status"], "needs_human")
-        packet = json.loads(unit["packet_path"].read_text())
+        packet = json.loads(unit["packet_path"].read_text(encoding="utf-8"))
         replacement = [{"statement": "Human-reviewed synthetic observation", "evidence_ids": evidence_ids(packet),
                         "source_strength": "observed", "quality": QUALITY}]
         receipt = self.case.adjudicate(unit["unit_id"], "accept", "synthetic human decision", replacement)
@@ -141,7 +141,7 @@ class PipelineTests(unittest.TestCase):
         release = self.case.freeze_release("g0001")
         unit = self.case.plan_stage("map", release / "records.jsonl", max_bytes=5000)[0]
         self.case.claim(unit["unit_id"], "current-agent")
-        packet = json.loads(unit["packet_path"].read_text())
+        packet = json.loads(unit["packet_path"].read_text(encoding="utf-8"))
         self.case.submit_result(unit["unit_id"], [{
             "statement": "Synthetic cross-event candidate",
             "evidence_ids": evidence_ids(packet),
@@ -151,7 +151,7 @@ class PipelineTests(unittest.TestCase):
         output = self.root / "derived" / "map-candidates.jsonl"
         receipt = self.case.materialize_accepted("map", output)
         self.assertEqual(receipt["candidate_count"], 1)
-        candidate = json.loads(output.read_text().strip())
+        candidate = json.loads(output.read_text(encoding="utf-8").strip())
         self.assertRegex(candidate["candidate_id"], r"^cand_[0-9a-f]{20}$")
         merge = self.case.plan_stage("merge", output, max_bytes=5000, dependencies=[unit["unit_id"]])
         self.assertEqual(len(merge), 1)
@@ -159,7 +159,7 @@ class PipelineTests(unittest.TestCase):
     def test_final_requires_a_matching_frozen_candidate_set(self):
         candidate_path = self.root / "derived" / "merge.jsonl"
         candidate_path.parent.mkdir(parents=True)
-        candidate_path.write_text(json.dumps({"candidate_id": "cand_a", "statement": "Synthetic", "evidence_ids": ["rec_a"], "source_strength": "observed"}) + "\n")
+        candidate_path.write_text(json.dumps({"candidate_id": "cand_a", "statement": "Synthetic", "evidence_ids": ["rec_a"], "source_strength": "observed"}) + "\n", encoding="utf-8")
         with self.assertRaises(PipelineError):
             self.case.plan_stage("final", candidate_path, max_bytes=5000, dependencies=["merge:synthetic"])
         manifest = self.case.freeze_candidates("final-input", candidate_path)
@@ -174,7 +174,7 @@ class PipelineTests(unittest.TestCase):
 
         map_unit = self.case.plan_stage("map", release / "records.jsonl", max_bytes=5000)[0]
         self.case.claim(map_unit["unit_id"], "current-agent")
-        map_packet = json.loads(map_unit["packet_path"].read_text())
+        map_packet = json.loads(map_unit["packet_path"].read_text(encoding="utf-8"))
         self.case.submit_result(map_unit["unit_id"], [{
             "statement": "The speaker compares options before deciding.",
             "evidence_ids": evidence_ids(map_packet),
@@ -186,7 +186,7 @@ class PipelineTests(unittest.TestCase):
 
         merge_unit = self.case.plan_stage("merge", map_jsonl, max_bytes=5000, dependencies=[map_unit["unit_id"]])[0]
         self.case.claim(merge_unit["unit_id"], "current-agent")
-        merge_packet = json.loads(merge_unit["packet_path"].read_text())
+        merge_packet = json.loads(merge_unit["packet_path"].read_text(encoding="utf-8"))
         self.case.submit_result(merge_unit["unit_id"], [{
             "statement": "Comparison is a bounded reasoning pattern.",
             "evidence_ids": evidence_ids(merge_packet),
@@ -201,7 +201,7 @@ class PipelineTests(unittest.TestCase):
         final_unit = self.case.plan_stage("final", merge_jsonl, max_bytes=5000,
                                           dependencies=[merge_unit["unit_id"]], candidate_set="final-input")[0]
         self.case.claim(final_unit["unit_id"], "current-agent")
-        final_packet = json.loads(final_unit["packet_path"].read_text())
+        final_packet = json.loads(final_unit["packet_path"].read_text(encoding="utf-8"))
         self.case.submit_result(final_unit["unit_id"], [{
             "statement": "The operating model includes deliberate option comparison with an explicit evidence gap.",
             "evidence_ids": evidence_ids(final_packet),
@@ -215,14 +215,14 @@ class PipelineTests(unittest.TestCase):
 
         qa_unit = self.case.plan_stage("qa", final_jsonl, max_bytes=5000, dependencies=[final_unit["unit_id"]])[0]
         self.case.claim(qa_unit["unit_id"], "current-agent")
-        qa_packet = json.loads(qa_unit["packet_path"].read_text())
+        qa_packet = json.loads(qa_unit["packet_path"].read_text(encoding="utf-8"))
         self.case.submit_result(qa_unit["unit_id"], {"candidates": [{
             "statement": "QA passes structure but retains the media and generalization gap.",
             "evidence_ids": evidence_ids(qa_packet),
             "source_strength": "observed",
         }], "qa": qa_report()})
 
-        final_entry = json.loads(final_jsonl.read_text().strip())
+        final_entry = json.loads(final_jsonl.read_text(encoding="utf-8").strip())
         proposal = self.case.create_kb_proposal([{"title": "Synthetic operating-model entry", "body": final_entry["statement"]}])
         self.case.authorizations.grant("kb_write")
         approval = self.case.approve_kb_proposal(proposal["proposal_id"])

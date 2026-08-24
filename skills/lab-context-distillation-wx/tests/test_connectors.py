@@ -1,3 +1,4 @@
+import contextlib
 import sqlite3
 import tempfile
 import unittest
@@ -28,7 +29,8 @@ class ConnectorTests(unittest.TestCase):
             before = source.read_bytes()
             destination = root / "snapshot.db"
             receipt = snapshot_sqlite(source, destination)
-            self.assertEqual(sqlite3.connect(destination).execute("SELECT text FROM messages").fetchone()[0], "synthetic")
+            with contextlib.closing(sqlite3.connect(destination)) as snapshot:
+                self.assertEqual(snapshot.execute("SELECT text FROM messages").fetchone()[0], "synthetic")
             self.assertEqual(source.read_bytes(), before)
             self.assertNotIn(str(source), str(receipt))
             connection.close()
@@ -89,7 +91,7 @@ class ConnectorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             csv_path = root / "rows.csv"
-            csv_path.write_text("row_id,sender_id,self_id,timestamp,text\n1,me,me,1,synthetic\n")
+            csv_path.write_text("row_id,sender_id,self_id,timestamp,text\n1,me,me,1,synthetic\n", encoding="utf-8")
             self.assertEqual(load_csv_rows(csv_path)[0]["text"], "synthetic")
 
             db_path = root / "rows.db"

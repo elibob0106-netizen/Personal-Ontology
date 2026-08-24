@@ -43,7 +43,7 @@ class ReleaseTests(unittest.TestCase):
     def test_half_initialized_staging_is_not_treated_as_complete(self):
         staging = self.root / "releases" / ".g0001.staging"
         staging.mkdir(parents=True)
-        (staging / "records.jsonl").write_text("partial")
+        (staging / "records.jsonl").write_text("partial", encoding="utf-8")
         release = build_release(self.root, "g0001", [self.record])
         self.assertEqual(verify_release(release)["generation"], "g0001")
 

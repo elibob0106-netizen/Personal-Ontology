@@ -90,9 +90,9 @@ class PortablePackageTests(unittest.TestCase):
             package_path = Path(temp) / "synthetic-v2" / "package.json"
             self.assertEqual(package_path.stat().st_mode & 0o222, 0)
             package_path.chmod(0o644)
-            tampered = json.loads(package_path.read_text())
+            tampered = json.loads(package_path.read_text(encoding="utf-8"))
             tampered["events"][0]["summary"] = "tampered"
-            package_path.write_text(json.dumps(tampered))
+            package_path.write_text(json.dumps(tampered), encoding="utf-8")
             with self.assertRaises(PortablePackageError):
                 freeze_portable_package(Path(temp), "synthetic-v2", package)
 

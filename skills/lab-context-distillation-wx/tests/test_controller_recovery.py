@@ -24,7 +24,7 @@ class ControllerAndRecoveryTests(unittest.TestCase):
         self.root = Path(self.temp.name) / "case"
         self.case = PCDCase.initialize(self.root)
         self.input = self.root / "synthetic.jsonl"
-        self.input.write_text("".join(json.dumps({"record_id": f"r{i}", "authored_text": "x" * 40}) + "\n" for i in range(5)))
+        self.input.write_text("".join(json.dumps({"record_id": f"r{i}", "authored_text": "x" * 40}) + "\n" for i in range(5)), encoding="utf-8")
 
     def tearDown(self):
         self.temp.cleanup()
@@ -44,14 +44,14 @@ class ControllerAndRecoveryTests(unittest.TestCase):
     def test_orphan_raw_output_is_recovered_validated_and_committed(self):
         unit = self.case.plan_stage("map", self.input, max_bytes=5000)[0]
         self.case.claim(unit["unit_id"], "worker")
-        packet = json.loads(unit["packet_path"].read_text())
+        packet = json.loads(unit["packet_path"].read_text(encoding="utf-8"))
         ids = [record["record_id"] for record in packet["records"]]
         body = {
             "candidates": [{"statement": "Recovered synthetic output", "evidence_ids": ids, "source_strength": "observed", "quality": QUALITY}],
         }
         raw = self.root / "results" / "raw" / f"{unit['unit_id'].replace(':', '_')}.json"
         raw.parent.mkdir(parents=True)
-        raw.write_text(json.dumps({"unit_id": unit["unit_id"], **body}))
+        raw.write_text(json.dumps({"unit_id": unit["unit_id"], **body}), encoding="utf-8")
         recovery = self.case.recover_results()
         self.assertEqual(recovery["accepted"], [unit["unit_id"]])
         self.assertEqual(self.case.ledger.state(unit["unit_id"])["status"], "accepted")
@@ -59,7 +59,7 @@ class ControllerAndRecoveryTests(unittest.TestCase):
     def test_orphan_commit_receipt_is_reused_without_duplicate_append(self):
         unit = self.case.plan_stage("map", self.input, max_bytes=5000)[0]
         self.case.claim(unit["unit_id"], "worker")
-        packet = json.loads(unit["packet_path"].read_text())
+        packet = json.loads(unit["packet_path"].read_text(encoding="utf-8"))
         ids = [record["record_id"] for record in packet["records"]]
         self.case.record_result(unit["unit_id"], [{
             "statement": "Synthetic", "evidence_ids": ids, "source_strength": "observed", "quality": QUALITY,
@@ -78,7 +78,7 @@ class ControllerAndRecoveryTests(unittest.TestCase):
     def test_orphan_validation_receipt_is_reused_without_duplicate_append(self):
         unit = self.case.plan_stage("map", self.input, max_bytes=5000)[0]
         self.case.claim(unit["unit_id"], "worker")
-        packet = json.loads(unit["packet_path"].read_text())
+        packet = json.loads(unit["packet_path"].read_text(encoding="utf-8"))
         ids = [record["record_id"] for record in packet["records"]]
         self.case.record_result(unit["unit_id"], [{
             "statement": "Synthetic", "evidence_ids": ids, "source_strength": "observed", "quality": QUALITY,

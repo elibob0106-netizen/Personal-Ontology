@@ -14,7 +14,7 @@ FIELD_EVIDENCE = ROOT / "tests" / "fixtures" / "field_evidence" / "travel-v105-v
 
 class V2CLITests(unittest.TestCase):
     def run_cli(self, *arguments):
-        return subprocess.run([sys.executable, str(CLI), *map(str, arguments)], cwd=ROOT, text=True, capture_output=True)
+        return subprocess.run([sys.executable, str(CLI), *map(str, arguments)], cwd=ROOT, text=True, encoding="utf-8", capture_output=True)
 
     def test_help_exposes_v2_full_path(self):
         result = self.run_cli("--help")
@@ -46,17 +46,17 @@ class V2CLITests(unittest.TestCase):
                 "family": [],
                 "finance": [],
                 "creation": [],
-            }))
+            }), encoding="utf-8")
             evidence_allowlists.write_text(json.dumps({
                 "route-travel-1": ["evidence-1"], "route-travel-2": ["evidence-2"],
                 "route-work-1": ["evidence-3"], "route-relationship-1": ["evidence-4"],
                 "route-health-1": ["evidence-5"],
-            }))
+            }), encoding="utf-8")
             place_allowlists.write_text(json.dumps({
                 "route-travel-1": ["place-country-jp", "place-city-tokyo"],
                 "route-travel-2": ["place-country-jp"], "route-work-1": [],
                 "route-relationship-1": [], "route-health-1": [],
-            }))
+            }), encoding="utf-8")
             built = self.run_cli(
                 "life-ledger-build", EPISODES, denominators,
                 evidence_allowlists, place_allowlists, ledger,
@@ -64,7 +64,7 @@ class V2CLITests(unittest.TestCase):
             self.assertEqual(built.returncode, 0, built.stderr)
             self.assertEqual(json.loads(built.stdout)["route_count"], 5)
             self.assertEqual(json.loads(built.stdout)["event_count"], 4)
-            body = json.loads(ledger.read_text())
+            body = json.loads(ledger.read_text(encoding="utf-8"))
             body.update(
                 evidence=[{"evidence_id": f"evidence-{index}"} for index in range(1, 6)],
                 cards=[],
@@ -73,8 +73,8 @@ class V2CLITests(unittest.TestCase):
                     "open_loops": {}, "relationships": {}, "time_evolution": {},
                 },
             )
-            package.write_text(json.dumps(body, ensure_ascii=False))
-            filters.write_text(json.dumps({"domain": "travel", "disposition": "visa"}))
+            package.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
+            filters.write_text(json.dumps({"domain": "travel", "disposition": "visa"}), encoding="utf-8")
             queried = self.run_cli("runtime-query", package, "日本签证", "--mode", "biography", "--filters", filters)
             self.assertEqual(queried.returncode, 0, queried.stderr)
             self.assertEqual(json.loads(queried.stdout)["answer_status"], "grounded")
@@ -85,14 +85,14 @@ class V2CLITests(unittest.TestCase):
             mentions = root / "mentions.json"
             candidates = root / "candidates.json"
             places = root / "places.json"
-            mentions.write_text(json.dumps([{"place_id": "p1", "raw": "东京"}], ensure_ascii=False))
+            mentions.write_text(json.dumps([{"place_id": "p1", "raw": "东京"}], ensure_ascii=False), encoding="utf-8")
             candidates.write_text(json.dumps([{
                 "candidate_id": "c1", "raw": "东京", "canonical": "Tokyo", "kind": "city",
                 "mapping_type": "alias", "safe": True,
-            }], ensure_ascii=False))
+            }], ensure_ascii=False), encoding="utf-8")
             result = self.run_cli("places-normalize", mentions, candidates, places)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(json.loads(places.read_text())[0]["status"], "applied")
+            self.assertEqual(json.loads(places.read_text(encoding="utf-8"))[0]["status"], "applied")
 
             field = self.run_cli("field-evidence-validate", FIELD_EVIDENCE)
             self.assertEqual(field.returncode, 0, field.stderr)
@@ -104,8 +104,8 @@ class V2CLITests(unittest.TestCase):
             profile.write_text(json.dumps({
                 "sources": [{"source_id": "s1", "status": "active"}],
                 "events": [], "evidence": [], "assets": [], "coverage": {},
-            }))
-            additions.write_text(json.dumps({"sources": [], "events": [], "evidence": [], "assets": []}))
+            }), encoding="utf-8")
+            additions.write_text(json.dumps({"sources": [], "events": [], "evidence": [], "assets": []}), encoding="utf-8")
             initialized = self.run_cli("profile-init", history, profile)
             self.assertEqual(initialized.returncode, 0, initialized.stderr)
             updated = self.run_cli("profile-update", history, "v0001", additions)

@@ -46,8 +46,8 @@ class LedgerTests(unittest.TestCase):
     def test_hash_chain_detects_rewritten_history(self):
         self.ledger.verify()
         path = self.ledger.path
-        text = path.read_text().replace('"stage":"map"', '"stage":"final"', 1)
-        path.write_text(text)
+        text = path.read_text(encoding="utf-8").replace('"stage":"map"', '"stage":"final"', 1)
+        path.write_text(text, encoding="utf-8")
         with self.assertRaises(LedgerError):
             self.ledger.verify()
 

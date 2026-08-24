@@ -49,7 +49,7 @@ class ContractBundleTests(unittest.TestCase):
             copied = Path(temp) / "contract"
             shutil.copytree(CONTRACT, copied)
             enum_path = copied / "field-enums.json"
-            enum_path.write_text(enum_path.read_text().replace('"travel"', '"changed"', 1))
+            enum_path.write_text(enum_path.read_text(encoding="utf-8").replace('"travel"', '"changed"', 1), encoding="utf-8")
             with self.assertRaises(ContractBundleError):
                 validate_contract_bundle(copied)
 

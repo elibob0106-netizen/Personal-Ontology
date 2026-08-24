@@ -33,7 +33,7 @@ class AuthorizationTests(unittest.TestCase):
     def test_receipts_are_append_only_and_hash_chained(self):
         first = self.auth.grant("new_source")
         second = self.auth.grant("kb_write")
-        lines = [json.loads(line) for line in (self.root / "authorization.jsonl").read_text().splitlines()]
+        lines = [json.loads(line) for line in (self.root / "authorization.jsonl").read_text(encoding="utf-8").splitlines()]
         self.assertEqual(len(lines), 2)
         self.assertIsNone(first["previous_hash"])
         self.assertEqual(second["previous_hash"], first["event_hash"])

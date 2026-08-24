@@ -13,7 +13,7 @@ FIXTURE = ROOT / "tests" / "fixtures" / "synthetic_rows.jsonl"
 
 class CLITests(unittest.TestCase):
     def run_cli(self, *arguments):
-        return subprocess.run([sys.executable, str(CLI), *map(str, arguments)], cwd=ROOT, text=True, capture_output=True)
+        return subprocess.run([sys.executable, str(CLI), *map(str, arguments)], cwd=ROOT, text=True, encoding="utf-8", capture_output=True)
 
     def test_help_and_synthetic_lifecycle(self):
         help_result = self.run_cli("--help")
