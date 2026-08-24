@@ -12,14 +12,18 @@ KNOWLEDGE_SKILLS = ("lab-knowledge-intake", "lab-knowledge-retrospective")
 CONTENT_DIRECTORIES = ("projects", "decisions", "methods", "syntheses", "concepts", "sources", ".raw", "assets")
 
 
-def tracked(path):
+def git(*arguments):
     return subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", path],
+        ["git", *arguments],
         cwd=ROOT,
         check=True,
         text=True,
         capture_output=True,
-    ).stdout.splitlines()
+    ).stdout
+
+
+def tracked(path):
+    return git("ls-files", "--cached", "--others", "--exclude-standard", "--", path).splitlines()
 
 
 class LabOntologyLayoutTests(unittest.TestCase):
@@ -68,7 +72,11 @@ class LabOntologyLayoutTests(unittest.TestCase):
         )
         for filename in governance:
             self.assertTrue((VAULT / filename).exists(), filename)
-        self.assertTrue((VAULT / "AGENTS.md").is_symlink())
+        # A Windows checkout without symlink support materialises this as a plain file,
+        # so assert on the recorded index entry rather than on the working tree.
+        mode, object_id, _ = git("ls-files", "-s", "--", "lab-ontology/vault/AGENTS.md").split()[:3]
+        self.assertEqual(mode, "120000")
+        self.assertEqual(git("cat-file", "blob", object_id).strip(), "ops/AGENTS.md")
         for directory in CONTENT_DIRECTORIES:
             listed = tracked(str((VAULT / directory).relative_to(ROOT)))
             self.assertEqual(
