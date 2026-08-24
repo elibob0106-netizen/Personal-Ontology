@@ -119,7 +119,7 @@ def snapshot_account(account: dict, destination: Path) -> dict:
                 "role": item["role"],
                 "classification": classification["kind"],
                 "snapshot_mode": mode,
-                "relative_path": str(target.relative_to(staging)),
+                "relative_path": target.relative_to(staging).as_posix(),
                 "snapshot_hash": output_hash,
                 "sidecars": sidecars,
             })

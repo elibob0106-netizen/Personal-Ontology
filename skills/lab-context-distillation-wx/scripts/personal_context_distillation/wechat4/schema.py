@@ -1,5 +1,7 @@
 import re
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from ..hashing import digest_object
@@ -77,11 +79,17 @@ def _snapshot_path(snapshot: Path, relative: str) -> Path:
     return candidate
 
 
-def open_readonly(path: Path) -> sqlite3.Connection:
+@contextmanager
+def open_readonly(path: Path) -> Iterator[sqlite3.Connection]:
+    # sqlite3.Connection as a context manager only scopes a transaction, it never closes
+    # the handle; on Windows the leaked handle keeps the snapshot file locked.
     connection = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA query_only = ON")
-    return connection
+    try:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA query_only = ON")
+        yield connection
+    finally:
+        connection.close()
 
 
 def _database_schema(path: Path) -> dict[str, list[str]]:

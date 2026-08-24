@@ -333,6 +333,12 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # emit() writes JSON with ensure_ascii=False, so the streams must be UTF-8
+    # rather than the console code page, which is not UTF-8 on Windows.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8")
     args = parser().parse_args(argv)
     try:
         if args.command == "init":
